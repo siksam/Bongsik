@@ -12,6 +12,7 @@
     --ink:#0d0f15; --panel:#161a23; --panel2:#1d2230; --line:#2a3043;
     --cell:#222838; --cell-hi:#2c3346; --text:#e9ecf4; --muted:#828aa0;
     --accent:#39e3c4; --accent-dim:#16524a; --arrow:#6f78ff;
+    --route-move:#1fe3c4; --route-push:#ff4fc4;
     --p5:#f43f3f; --p3:#ff9a2e; --p1:#ffd83d;
     --radius:10px;
   }
@@ -47,6 +48,16 @@
   .card h2{font-size:13px; font-weight:600; letter-spacing:.14em; text-transform:uppercase;
     color:var(--muted); margin:0 0 16px; display:flex; align-items:center; gap:10px}
   .card h2 .num{font-family:"JetBrains Mono",monospace; color:var(--accent); font-size:12px}
+  .floorsel{margin-left:auto; background:var(--panel2); color:var(--text); border:1.5px solid var(--line);
+    border-radius:8px; padding:7px 30px 7px 12px; font-family:"Space Grotesk"; font-size:13px; font-weight:600;
+    letter-spacing:normal; text-transform:none; cursor:pointer; transition:.14s;
+    -webkit-appearance:none; appearance:none;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23828aa0' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat:no-repeat; background-position:right 11px center}
+  .floorsel:hover{border-color:#3c4763}
+  .floorsel:focus{outline:none; border-color:var(--accent); box-shadow:0 0 0 1px var(--accent)}
+  .floorsel option{background:var(--panel2); color:var(--text)}
+  #floorLabel{color:var(--text)}
 
   /* ---- board ---- */
   .boardbox{position:relative; aspect-ratio:1/1; width:100%}
@@ -137,7 +148,16 @@
   <div class="layout">
     <!-- LEFT: board -->
     <section class="card">
-      <h2><span class="num">A</span> 게임보드</h2>
+      <h2><span class="num">A</span> <span id="floorLabel">1층</span>
+        <select class="floorsel" id="floorSelect">
+          <option value="1">1층</option>
+          <option value="2">2층</option>
+          <option value="3">3층</option>
+          <option value="4">4층</option>
+          <option value="5">5층</option>
+          <option value="6">6층</option>
+        </select>
+      </h2>
       <div class="palette" id="palette">
         <button class="tool t5" data-tool="5"><span class="swatch"></span>5점</button>
         <button class="tool t3" data-tool="3"><span class="swatch"></span>3점</button>
@@ -159,6 +179,10 @@
         <span><i style="color:var(--accent)">S</i> 시작</span>
         <span><i style="color:#3a4258">✕</i> 이동불가</span>
       </div>
+      <div class="legend" style="margin-top:8px">
+        <span><b style="display:inline-block;width:20px;height:6px;border-radius:3px;background:var(--route-move)"></b> 내 이동</span>
+        <span><b style="display:inline-block;width:20px;height:6px;border-radius:3px;background:var(--route-push)"></b> 발판에 의한 이동</span>
+      </div>
     </section>
 
     <!-- RIGHT: results -->
@@ -170,8 +194,8 @@
 </div>
 
 <script>
-// ============================ 고정 게임판 ============================
-const BOARD = [
+// ============================ 고정 게임판 (층별) ============================
+const FLOOR1 = [
   "XO.....X",
   ".v<<<<<.",
   ".vOOOO^.",
@@ -181,19 +205,79 @@ const BOARD = [
   ".>>>>>^.",
   "S......X",
 ];
+const FLOOR2 = [
+  ".......v",
+  ">>>>>>>O",
+  "v......^",
+  "O<<<<<<<",
+  "^..O...v",
+  ">>>>>>>O",
+  ".......^",
+  ".......S",
+];
+const FLOOR3 = [
+  "O..XX...",
+  ".>v>v>v.",
+  ".^v^v^v.",
+  "X^v^v^vX",
+  "X^v^v^vX",
+  ".^v^v^v.",
+  ".^<^<^<.",
+  "S..XX...",
+];
+const FLOOR4 = [
+  "S..vv..X",
+  ".v<<<>v.",
+  ".vO..Ov.",
+  ".v.OO.v.",
+  "Ov.OO.v.",
+  ".v....v.",
+  ".>>vv<<.",
+  "X..vv..X",
+];
+const FLOOR5 = [
+  "...vv...",
+  "OXOvv.X.",
+  "...vv.O.",
+  ">>>OO<<<",
+  ">>>OO<<<",
+  "...^^...",
+  ".X.^^.X.",
+  "S..^^...",
+];
+const FLOOR6 = [
+  ".v....v.",
+  ">O<..>O<",
+  ".^..O.^.",
+  "...>v.O.",
+  "O..^<...",
+  ".v....v.",
+  ">O<..>O<",
+  ".^.S..^.",
+];
+const BOARDS = {1:FLOOR1, 2:FLOOR2, 3:FLOOR3, 4:FLOOR4, 5:FLOOR5, 6:FLOOR6};
+
 const H=8, W=8;
 const DIRS={'^':[-1,0],'v':[1,0],'<':[0,-1],'>':[0,1]};
 const CMDS={'상':[-1,0],'하':[1,0],'좌':[0,-1],'우':[0,1],'대기':[0,0]};
 const CMD_LIST=['상','하','좌','우','대기'];
 const GLYPH={'상':'↑','하':'↓','좌':'←','우':'→','대기':'·'};
-let START=[7,0];
-for(let r=0;r<H;r++)for(let c=0;c<W;c++)if(BOARD[r][c]==='S')START=[r,c];
 
-// score tiles state: Map key(r*8+c) -> points
-let scoreMap = new Map();
+let BOARD=BOARDS[1], START=[7,0], currentFloor=1;
+// 점수 타일은 층마다 따로 보관
+const scoreMaps={1:new Map(),2:new Map(),3:new Map(),4:new Map(),5:new Map(),6:new Map()};
+let scoreMap=scoreMaps[1];
 let tileIndex = new Map();   // key -> bit index
 let tileList = [];           // [{r,c,pts}]
 let initMask = 0;
+
+function setFloor(n){
+  currentFloor=n; BOARD=BOARDS[n]; scoreMap=scoreMaps[n];
+  START=[7,0];
+  for(let r=0;r<H;r++)for(let c=0;c<W;c++)if(BOARD[r][c]==='S')START=[r,c];
+  const lbl=document.getElementById('floorLabel'); if(lbl) lbl.textContent=n+'층';
+  activeRow=-1; renderBoard(); renderResults();
+}
 
 function rebuildIndex(){
   tileList=[]; tileIndex=new Map();
@@ -274,16 +358,28 @@ function solve(){
   return {rows, full, init:scoreOf(initMask), reachAll:reachedScore===full};
 }
 
-// 경로 → 보드 위 선분들 (리셋 시 펜 업)
-function routeSegments(path){
-  let pos=START.slice(); const segs=[[pos.slice()]];
+// 경로 → 타입별 선분. 한 명령을 '이동 1칸' + '발판이동 1칸'으로 쪼개 직각으로 그린다.
+function routeTyped(path){
+  let pos=START.slice();
+  const segs=[];
   for(const cmd of path){
-    const {pos:np,reset,resetFrom}=step(pos,cmd);
-    if(reset){ segs[segs.length-1].push(resetFrom); segs.push([np.slice()]); }
-    else if(np[0]!==pos[0]||np[1]!==pos[1]){ segs[segs.length-1].push(np.slice()); }
-    pos=np;
+    const [dr,dc]=CMDS[cmd];
+    if(dr===0&&dc===0) continue;                 // 대기
+    let nr=pos[0]+dr, nc=pos[1]+dc;
+    if(!passable(nr,nc)) continue;               // 벽/경계로 막힘
+    segs.push({from:pos.slice(), to:[nr,nc], type:'move'});   // 내 이동(1칸)
+    let tile=BOARD[nr][nc];
+    if(DIRS[tile]){                              // 발판 발동(1칸)
+      const [ar,ac]=DIRS[tile], pr=nr+ar, pc=nc+ac;
+      if(passable(pr,pc)){
+        segs.push({from:[nr,nc], to:[pr,pc], type:'push'});
+        nr=pr; nc=pc; tile=BOARD[nr][nc];
+      }
+    }
+    if(tile==='O'){ nr=START[0]; nc=START[1]; }  // 리셋: 텔레포트 구간은 선 안 그림
+    pos=[nr,nc];
   }
-  return segs.filter(s=>s.length>1);
+  return segs;
 }
 
 // ============================ 렌더링 ============================
@@ -313,29 +409,69 @@ function renderBoard(){
 }
 
 function cellCenter(r,c){ return [c*100+50, r*100+50]; }
+function drawHead(svg,x1,y1,x2,y2,color){
+  const dx=x2-x1, dy=y2-y1, len=Math.hypot(dx,dy)||1, ux=dx/len, uy=dy/len;
+  const bx=x2-ux*23, by=y2-uy*23, px=-uy*14, py=ux*14;
+  const pts=(bx+px)+','+(by+py)+' '+x2+','+y2+' '+(bx-px)+','+(by-py);
+  const h=document.createElementNS('http://www.w3.org/2000/svg','polyline');
+  h.setAttribute('points',pts); h.setAttribute('fill','none'); h.setAttribute('stroke',color);
+  h.setAttribute('stroke-width','5'); h.setAttribute('stroke-linecap','round'); h.setAttribute('stroke-linejoin','round');
+  svg.appendChild(h);
+}
+// 각 행동(7이동)이 끝나는 위치
+function actionEnds(path){
+  let pos=START.slice(); const ends=[];
+  for(let i=0;i<path.length;i++){ pos=step(pos,path[i]).pos.slice();
+    if((i+1)%7===0) ends.push({pos:pos.slice(), n:ends.length+1}); }
+  if(path.length%7!==0) ends.push({pos:pos.slice(), n:ends.length+1});
+  return ends;
+}
 function drawRoute(path){
   routeSvg.innerHTML='';
   if(!path||!path.length) return;
-  const segs=routeSegments(path);
+  const segs=routeTyped(path);
   const ns='http://www.w3.org/2000/svg';
-  segs.forEach(seg=>{
-    const pts=seg.map(([r,c])=>cellCenter(r,c).join(',')).join(' ');
-    const glow=document.createElementNS(ns,'polyline');
-    glow.setAttribute('points',pts); glow.setAttribute('fill','none');
-    glow.setAttribute('stroke','var(--accent)'); glow.setAttribute('stroke-width','11');
-    glow.setAttribute('stroke-linecap','round'); glow.setAttribute('stroke-linejoin','round');
-    glow.setAttribute('opacity','.18'); routeSvg.appendChild(glow);
-    const line=document.createElementNS(ns,'polyline');
-    line.setAttribute('points',pts); line.setAttribute('fill','none');
-    line.setAttribute('stroke','var(--accent)'); line.setAttribute('stroke-width','3.5');
-    line.setAttribute('stroke-linecap','round'); line.setAttribute('stroke-linejoin','round');
-    line.setAttribute('stroke-dasharray','1 14'); routeSvg.appendChild(line);
+  const COLOR={move:'var(--route-move)', push:'var(--route-push)'};
+  // glow
+  segs.forEach(s=>{
+    const [x1,y1]=cellCenter(...s.from), [x2,y2]=cellCenter(...s.to);
+    const g=document.createElementNS(ns,'line');
+    g.setAttribute('x1',x1);g.setAttribute('y1',y1);g.setAttribute('x2',x2);g.setAttribute('y2',y2);
+    g.setAttribute('stroke',COLOR[s.type]);g.setAttribute('stroke-width','22');
+    g.setAttribute('stroke-linecap','round');g.setAttribute('opacity','.2');
+    routeSvg.appendChild(g);
+  });
+  // lines + heads (굵게)
+  segs.forEach(s=>{
+    const [x1,y1]=cellCenter(...s.from), [x2,y2]=cellCenter(...s.to);
+    const l=document.createElementNS(ns,'line');
+    l.setAttribute('x1',x1);l.setAttribute('y1',y1);l.setAttribute('x2',x2);l.setAttribute('y2',y2);
+    l.setAttribute('stroke',COLOR[s.type]);l.setAttribute('stroke-width','8');
+    l.setAttribute('stroke-linecap','round'); routeSvg.appendChild(l);
+    drawHead(routeSvg,x1,y1,x2,y2,COLOR[s.type]);
   });
   // 시작점 마커
   const [sx,sy]=cellCenter(START[0],START[1]);
   const dot=document.createElementNS(ns,'circle');
-  dot.setAttribute('cx',sx);dot.setAttribute('cy',sy);dot.setAttribute('r','7');
-  dot.setAttribute('fill','var(--accent)'); routeSvg.appendChild(dot);
+  dot.setAttribute('cx',sx);dot.setAttribute('cy',sy);dot.setAttribute('r','9');
+  dot.setAttribute('fill','var(--route-move)'); routeSvg.appendChild(dot);
+  // 행동 종료 지점: 2회 이상일 때 번호 배지 표시
+  const ends=actionEnds(path);
+  if(ends.length>=2){
+    ends.forEach(e=>{
+      const [cx,cy]=cellCenter(e.pos[0],e.pos[1]);
+      const ring=document.createElementNS(ns,'circle');
+      ring.setAttribute('cx',cx);ring.setAttribute('cy',cy);ring.setAttribute('r','18');
+      ring.setAttribute('fill','#0d0f15');ring.setAttribute('stroke','#ffffff');ring.setAttribute('stroke-width','3');
+      routeSvg.appendChild(ring);
+      const txt=document.createElementNS(ns,'text');
+      txt.setAttribute('x',cx);txt.setAttribute('y',cy+1);
+      txt.setAttribute('text-anchor','middle');txt.setAttribute('dominant-baseline','central');
+      txt.setAttribute('fill','#ffffff');txt.setAttribute('font-size','23');
+      txt.setAttribute('font-weight','700');txt.setAttribute('font-family','JetBrains Mono, monospace');
+      txt.textContent=e.n; routeSvg.appendChild(txt);
+    });
+  }
 }
 
 function fmtRate(x){ const v=Math.round(x*10)/10; return Number.isInteger(v)?String(v):v.toFixed(1); }
@@ -417,17 +553,20 @@ grid.addEventListener('click',e=>{
   activeRow=-1; renderBoard(); renderResults();
 });
 document.getElementById('clearBtn').addEventListener('click',()=>{
-  scoreMap.clear(); activeRow=-1; renderBoard(); renderResults();
+  scoreMaps[currentFloor]=new Map(); scoreMap=scoreMaps[currentFloor];
+  activeRow=-1; renderBoard(); renderResults();
 });
 function loadExample(){
-  scoreMap=new Map([[0*8+3,5],[1*8+2,3],[1*8+7,3],[4*8+1,1],[5*8+5,1]]);
+  scoreMaps[currentFloor]=new Map([[0*8+3,5],[1*8+2,3],[1*8+7,3],[4*8+1,1],[5*8+5,1]]);
+  scoreMap=scoreMaps[currentFloor];
   activeRow=-1; renderBoard(); renderResults();
 }
 document.getElementById('exampleBtn').addEventListener('click',loadExample);
+document.getElementById('floorSelect').addEventListener('change',e=>setFloor(+e.target.value));
 document.querySelector('.tool.t5').classList.add('active');
 
-// init
-loadExample();
+// init: 1층, 빈 보드(점수 타일 직접 입력)
+setFloor(1);
 </script>
 </body>
 </html>
