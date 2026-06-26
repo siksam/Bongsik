@@ -94,6 +94,9 @@
   .tool.erase .swatch{background:repeating-linear-gradient(45deg,#3a4258,#3a4258 3px,#222838 3px,#222838 6px)}
   .tool:hover{border-color:#3c4763}
   .tool.active{border-color:var(--accent); box-shadow:0 0 0 1px var(--accent), 0 0 22px -8px var(--accent)}
+  .tool .cnt{font-family:"JetBrains Mono",monospace; font-size:11px; color:var(--muted); margin-left:1px}
+  .tool.full{opacity:.45}
+  .tool.full .cnt{color:var(--accent)}
   .hint{font-size:13px; color:var(--muted); margin:0 0 18px; line-height:1.5}
   .hint b{color:var(--text); font-weight:600}
 
@@ -159,9 +162,9 @@
         </select>
       </h2>
       <div class="palette" id="palette">
-        <button class="tool t5" data-tool="5"><span class="swatch"></span>5점</button>
-        <button class="tool t3" data-tool="3"><span class="swatch"></span>3점</button>
-        <button class="tool t1" data-tool="1"><span class="swatch"></span>1점</button>
+        <button class="tool t5" data-tool="5"><span class="swatch"></span>5점<span class="cnt"></span></button>
+        <button class="tool t3" data-tool="3"><span class="swatch"></span>3점<span class="cnt"></span></button>
+        <button class="tool t1" data-tool="1"><span class="swatch"></span>1점<span class="cnt"></span></button>
         <button class="tool erase" data-tool="erase"><span class="swatch"></span>지우개</button>
       </div>
       <p class="hint">팔레트에서 점수를 고르고 칸을 클릭해 타일을 놓습니다. 같은 칸을 다시 누르면 제거돼요. <b>벽(X)</b>에는 놓을 수 없습니다.</p>
@@ -289,7 +292,21 @@ const passable=(r,c)=> r>=0&&r<H&&c>=0&&c<W&&BOARD[r][c]!=='X';
 // ============================ 시뮬레이션 ============================
 function step(pos, cmd){
   const [r,c]=pos, [dr,dc]=CMDS[cmd];
-  if(dr===0&&dc===0) return {pos, got:[], reset:false, resetFrom:null};
+  if(dr===0&&dc===0){
+    // 대기: 발판 위에 있으면 발판이 1회 발동(밀림), 아니면 진짜 제자리
+    const t0=BOARD[r][c];
+    if(DIRS[t0]){
+      const [ar,ac]=DIRS[t0], pr=r+ar, pc=c+ac;
+      if(passable(pr,pc)){
+        const got=[]; let nr=pr, nc=pc;
+        if(tileIndex.has(nr*8+nc)) got.push(tileIndex.get(nr*8+nc));
+        let t2=BOARD[nr][nc], reset=false, resetFrom=null;
+        if(t2==='O'){ reset=true; resetFrom=[nr,nc]; nr=START[0]; nc=START[1]; }
+        return {pos:[nr,nc], got, reset, resetFrom};
+      }
+    }
+    return {pos, got:[], reset:false, resetFrom:null};
+  }
   let nr=r+dr, nc=c+dc;
   if(!passable(nr,nc)) return {pos, got:[], reset:false, resetFrom:null};
   const got=[];
@@ -305,6 +322,7 @@ function step(pos, cmd){
   if(tile==='O'){ reset=true; resetFrom=[nr,nc]; nr=START[0]; nc=START[1]; }  // 점수 먹고 리셋
   return {pos:[nr,nc], got, reset, resetFrom};
 }
+const isPad=(r,c)=> !!DIRS[BOARD[r][c]];
 
 // ============================ BFS + 효율 곡선 ============================
 const sk=(pos,mask)=> pos[0]+','+pos[1]+','+mask;
@@ -334,21 +352,19 @@ function solve(){
   rebuildIndex();
   if(tileList.length===0) return {rows:[], full:0, init:0, reachAll:true};
   const {dist,parent}=bfsAll();
-  const bestForMask=new Map(); let maxMoves=0;
-  for(const [key,d] of dist){
-    const mask=Number(key.slice(key.lastIndexOf(',')+1));
-    if(d>maxMoves)maxMoves=d;
-    const cur=bestForMask.get(mask);
-    if(!cur||d<cur.d) bestForMask.set(mask,{d,key});
-  }
+  let maxMoves=0;
+  for(const d of dist.values()) if(d>maxMoves)maxMoves=d;
   const full=tileList.reduce((a,t)=>a+t.pts,0);
   const maxActions=Math.max(1,Math.ceil(maxMoves/7));
   const rows=[]; let prev=-1, reachedScore=scoreOf(initMask);
   for(let k=1;k<=maxActions;k++){
     const budget=k*7; let best=null;
-    for(const [mask,info] of bestForMask){
-      if(info.d<=budget){ const s=scoreOf(mask);
-        if(!best||s>best.s||(s===best.s&&info.d<best.d)) best={s,d:info.d,key:info.key}; }
+    for(const [key,d] of dist){
+      if(d>budget) continue;
+      const mask=+key.slice(key.lastIndexOf(',')+1);
+      const s=scoreOf(mask);
+      // 점수 최대 → 이동수 최소(최단). 종료 위치가 발판이든 아니든 상관 안 함.
+      if(!best || s>best.s || (s===best.s && d<best.d)) best={s, d, key};
     }
     if(!best||best.s===prev) continue;
     prev=best.s; reachedScore=best.s;
@@ -364,7 +380,19 @@ function routeTyped(path){
   const segs=[];
   for(const cmd of path){
     const [dr,dc]=CMDS[cmd];
-    if(dr===0&&dc===0) continue;                 // 대기
+    if(dr===0&&dc===0){                          // 대기: 발판 위면 발판이동 1칸
+      const t0=BOARD[pos[0]][pos[1]];
+      if(DIRS[t0]){
+        const [ar,ac]=DIRS[t0], pr=pos[0]+ar, pc=pos[1]+ac;
+        if(passable(pr,pc)){
+          segs.push({from:pos.slice(), to:[pr,pc], type:'push'});
+          let nr=pr, nc=pc;
+          if(BOARD[nr][nc]==='O'){ nr=START[0]; nc=START[1]; }
+          pos=[nr,nc];
+        }
+      }
+      continue;
+    }
     let nr=pos[0]+dr, nc=pos[1]+dc;
     if(!passable(nr,nc)) continue;               // 벽/경계로 막힘
     segs.push({from:pos.slice(), to:[nr,nc], type:'move'});   // 내 이동(1칸)
@@ -385,7 +413,21 @@ function routeTyped(path){
 // ============================ 렌더링 ============================
 const grid=document.getElementById('grid');
 const routeSvg=document.getElementById('route');
-let tool='5', activeRow=-1, lastRows=[];
+const QUOTA={5:1, 3:2, 1:2};                 // 한 보드당: 5점1·3점2·1점2
+let mode='place', activeRow=-1, lastRows=[]; // mode: 'place' | 'erase'
+function counts(){ const c={5:0,3:0,1:0}; for(const v of scoreMap.values()) c[v]++; return c; }
+function nextValue(){ const c=counts(); for(const v of [5,3,1]) if(c[v]<QUOTA[v]) return v; return null; }
+function renderPalette(){
+  const c=counts(), nv=nextValue();
+  [5,3,1].forEach(v=>{
+    const b=document.querySelector('.tool.t'+v); if(!b) return;
+    const cnt=b.querySelector('.cnt'); if(cnt) cnt.textContent=c[v]+'/'+QUOTA[v];
+    b.classList.toggle('full', c[v]>=QUOTA[v]);
+    b.classList.toggle('active', mode==='place' && v===nv);
+  });
+  const er=document.querySelector('.tool.erase');
+  if(er) er.classList.toggle('active', mode==='erase');
+}
 
 function renderBoard(){
   grid.innerHTML='';
@@ -406,6 +448,7 @@ function renderBoard(){
     }
     grid.appendChild(el);
   }
+  renderPalette();
 }
 
 function cellCenter(r,c){ return [c*100+50, r*100+50]; }
@@ -497,8 +540,10 @@ function renderResults(){
     drawRoute(null); return;
   }
   // 최고 효율(점수/행동) 행
-  let bestIdx=0, bestRate=-1;
-  rows.forEach((r,i)=>{ const rate=r.score/r.k; if(rate>bestRate){bestRate=rate;bestIdx=i;} });
+  let bestIdx=0, bestRate=-1, bestScore=-1;
+  rows.forEach((r,i)=>{ const rate=r.score/r.k;
+    if(rate>bestRate+1e-9 || (Math.abs(rate-bestRate)<1e-9 && r.score>bestScore)){
+      bestRate=rate; bestScore=r.score; bestIdx=i; } });
   if(activeRow<0||activeRow>=rows.length) activeRow=bestIdx;
 
   let html='<div class="summary">';
@@ -525,7 +570,7 @@ function renderResults(){
   html+='</tbody></table>';
 
   if(!reachAll) html+='<p class="note">⚠ 일부 타일은 현재 발판 구조상 도달할 수 없어 표의 최대 누적점수가 총점보다 낮습니다.</p>';
-  html+='<p class="note">각 행은 <b style="color:var(--text)">“그 행동 수에서 멈출 때”의 독립 최적 경로</b>입니다(다음 행이 윗 행을 잇는 게 아님). 행에 마우스를 올리면 보드에 경로가 표시됩니다. 부족한 칸은 <span style="color:var(--muted)">·</span>(대기)로 채웁니다.</p>';
+  html+='<p class="note">각 행은 <b style="color:var(--text)">“그 행동 수에서 멈출 때”의 독립 최적 경로</b>입니다(다음 행이 윗 행을 잇는 게 아님). 행에 마우스를 올리면 보드에 경로가 표시됩니다. 마지막 행동의 남는 칸은 <span style="color:var(--muted)">·</span>(대기)로 채우며, 이 채움 대기는 점수에 영향을 주지 않습니다(이미 그 행동까지의 점수를 다 획득했고, 직후 보드를 버리므로 최종 위치는 무관).</p>';
   res.innerHTML=html;
 
   res.querySelectorAll('tbody tr').forEach(tr=>{
@@ -541,15 +586,21 @@ function renderResults(){
 // ============================ 이벤트 ============================
 document.getElementById('palette').addEventListener('click',e=>{
   const b=e.target.closest('.tool'); if(!b) return;
-  tool=b.dataset.tool;
-  document.querySelectorAll('.tool').forEach(t=>t.classList.toggle('active',t===b));
+  mode = b.dataset.tool==='erase' ? 'erase' : 'place';
+  renderPalette();
 });
 grid.addEventListener('click',e=>{
   const cell=e.target.closest('.cell'); if(!cell) return;
   const key=+cell.dataset.key, r=Math.floor(key/8), c=key%8;
   if(BOARD[r][c]==='X') return;
-  if(tool==='erase'){ scoreMap.delete(key); }
-  else { const p=+tool; if(scoreMap.get(key)===p) scoreMap.delete(key); else scoreMap.set(key,p); }
+  if(mode==='erase'){
+    if(!scoreMap.has(key)) return;
+    scoreMap.delete(key);
+  } else {
+    if(scoreMap.has(key)) return;        // 점유 칸엔 배치 안 함(제거는 지우개)
+    const v=nextValue(); if(v===null) return;  // 5·3·3·1·1 모두 배치됨 → 신규배치 불가
+    scoreMap.set(key, v);                 // 5→3→3→1→1 순으로 자동 진행
+  }
   activeRow=-1; renderBoard(); renderResults();
 });
 document.getElementById('clearBtn').addEventListener('click',()=>{
@@ -563,7 +614,6 @@ function loadExample(){
 }
 document.getElementById('exampleBtn').addEventListener('click',loadExample);
 document.getElementById('floorSelect').addEventListener('change',e=>setFloor(+e.target.value));
-document.querySelector('.tool.t5').classList.add('active');
 
 // init: 1층, 빈 보드(점수 타일 직접 입력)
 setFloor(1);
