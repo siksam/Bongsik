@@ -159,6 +159,7 @@
           <option value="4">4층</option>
           <option value="5">5층</option>
           <option value="6">6층</option>
+          <option value="7">7층</option>
         </select>
       </h2>
       <div class="palette" id="palette">
@@ -258,7 +259,17 @@ const FLOOR6 = [
   ".>>vv<<.",
   "X..vv..X",
 ];
-const BOARDS = {1:FLOOR1, 2:FLOOR2, 3:FLOOR3, 4:FLOOR4, 5:FLOOR5, 6:FLOOR6};
+const FLOOR7 = [
+  "...XX...",
+  ".O>>>>O.",
+  ".^v<<<v.",
+  "X^v..^vX",
+  "X^v..^vX",
+  ".^>>>^v.",
+  ".O<<<<O.",
+  "S..XX...",
+];
+const BOARDS = {1:FLOOR1, 2:FLOOR2, 3:FLOOR3, 4:FLOOR4, 5:FLOOR5, 6:FLOOR6, 7:FLOOR7};
 
 const H=8, W=8;
 const DIRS={'^':[-1,0],'v':[1,0],'<':[0,-1],'>':[0,1]};
@@ -268,7 +279,7 @@ const GLYPH={'상':'↑','하':'↓','좌':'←','우':'→','대기':'S'};
 
 let BOARD=BOARDS[1], START=[7,0], currentFloor=1;
 // 점수 타일은 층마다 따로 보관
-const scoreMaps={1:new Map(),2:new Map(),3:new Map(),4:new Map(),5:new Map(),6:new Map()};
+const scoreMaps={1:new Map(),2:new Map(),3:new Map(),4:new Map(),5:new Map(),6:new Map(),7:new Map()};
 let scoreMap=scoreMaps[1];
 let tileIndex = new Map();   // key -> bit index
 let tileList = [];           // [{r,c,pts}]
